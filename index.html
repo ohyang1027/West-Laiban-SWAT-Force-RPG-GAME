@@ -1,0 +1,1433 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>西雷本特警大隊 | 戰術攻堅終端機</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Noto Sans TC & Share Tech Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-dark: #090d12;
+      --panel-bg: #111822;
+      --border-dim: #243242;
+      --amber: #f59e0b;
+      --amber-glow: rgba(245, 158, 11, 0.25);
+      --cyan: #06b6d4;
+      --cyan-glow: rgba(6, 182, 212, 0.25);
+      --danger: #ef4444;
+      --success: #10b981;
+    }
+
+    body {
+      font-family: 'Noto Sans TC', sans-serif;
+      background-color: var(--bg-dark);
+      color: #e2e8f0;
+      margin: 0;
+      min-height: 100vh;
+      overflow-x: hidden;
+      background-image: 
+        radial-gradient(circle at 15% 15%, rgba(6, 182, 212, 0.06) 0%, transparent 40%),
+        radial-gradient(circle at 85% 85%, rgba(245, 158, 11, 0.05) 0%, transparent 40%),
+        linear-gradient(rgba(36, 50, 66, 0.18) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(36, 50, 66, 0.18) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+    }
+
+    .font-mono-tech {
+      font-family: 'Share Tech Mono', monospace;
+    }
+
+    /* 細緻掃描線效果 */
+    .scanlines::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        to bottom,
+        transparent 0px,
+        transparent 2px,
+        rgba(0, 0, 0, 0.18) 3px
+      );
+      pointer-events: none;
+      z-index: 50;
+    }
+
+    .hud-panel {
+      background: rgba(17, 24, 34, 0.92);
+      border: 1px solid var(--border-dim);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(8px);
+    }
+
+    .hud-corner {
+      position: relative;
+    }
+    .hud-corner::before,
+    .hud-corner::after {
+      content: "";
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      border-color: var(--cyan);
+      pointer-events: none;
+    }
+    .hud-corner::before {
+      top: -1px;
+      left: -1px;
+      border-top: 2px solid var(--cyan);
+      border-left: 2px solid var(--cyan);
+    }
+    .hud-corner::after {
+      bottom: -1px;
+      right: -1px;
+      border-bottom: 2px solid var(--cyan);
+      border-right: 2px solid var(--cyan);
+    }
+
+    .btn-tactical {
+      transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+      position: relative;
+      overflow: hidden;
+    }
+    .btn-tactical:hover:not(:disabled) {
+      transform: translateY(-2px);
+      border-color: var(--amber);
+      box-shadow: 0 0 16px var(--amber-glow);
+    }
+    .btn-tactical:active:not(:disabled) {
+      transform: translateY(0);
+    }
+
+    .fade-in {
+      animation: fadeIn 0.35s ease-out forwards;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .pulse-dot {
+      animation: pulseDot 1.6s infinite;
+    }
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.85); }
+    }
+
+    /* 自訂捲軸 */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #090d12; }
+    ::-webkit-scrollbar-thumb { background: #2d3e52; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #06b6d4; }
+  </style>
+</head>
+<body class="scanlines text-slate-200 selection:bg-amber-500/30 selection:text-amber-200">
+
+  <!-- 頂部固定戰術狀態列 -->
+  <header class="sticky top-0 z-40 border-b border-slate-800/90 bg-slate-950/90 backdrop-blur-md">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-amber-500/10 border border-amber-500/40 flex items-center justify-center text-amber-400">
+          <!-- 戰術盾牌 SVG 圖示 -->
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l8 4v5c0 5-3.5 8.5-8 9-4.5-.5-8-4-8-9V7l8-4z"/>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v8m-4-4h8"/>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-mono-tech text-[11px] tracking-widest text-cyan-400 uppercase">N.S.E.B. // WLB-SWAT-TAC</span>
+            <span class="inline-block w-2 h-2 rounded-full bg-emerald-400 pulse-dot"></span>
+          </div>
+          <h1 class="text-sm sm:text-base font-bold tracking-wide text-slate-100">雷本民主共和國・西雷本特警大隊</h1>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span id="header-phase-badge" class="font-mono-tech text-xs px-2.5 py-1 rounded-md bg-slate-800 border border-slate-700 text-slate-300">
+          待機中 // STANDBY
+        </span>
+        <button id="btn-global-restart" class="hidden text-xs font-medium px-3 py-1.5 rounded-md bg-rose-500/15 border border-rose-500/40 text-rose-300 hover:bg-rose-500/25 transition-colors">
+          重新部署
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主內容容器 -->
+  <main class="max-w-5xl mx-auto px-4 py-6 sm:py-8">
+
+    <!-- ========== 畫面 1：開場標題 ========== -->
+    <section id="screen-intro" class="fade-in">
+      <div class="hud-panel hud-corner rounded-2xl p-6 sm:p-10 text-center relative overflow-hidden">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-xs font-mono-tech mb-6">
+          <span>OPERATION: IRON BREACH</span>
+          <span class="text-slate-600">|</span>
+          <span>機密等級：最高</span>
+        </div>
+
+        <h2 class="text-3xl sm:text-5xl font-black tracking-tight text-white mb-4">
+          西雷本特警大隊<br>
+          <span class="text-amber-400">攻堅行動終端機</span>
+        </h2>
+
+        <p class="max-w-2xl mx-auto text-slate-300 text-sm sm:text-base leading-relaxed mb-8">
+          歡迎連線至<strong class="text-cyan-300">國家安全執法局 (N.S.E.B.)</strong> 與西雷本州警政署聯合戰術頻道。
+          你將作為特警小隊核心成員，前往首都<span class="text-amber-300">西雷本州</span>各戰略要地執行高風險攻堅任務。
+          每一次裝備選擇與臨場判斷，都將直接改寫行動結局。
+        </p>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-3xl mx-auto mb-8 text-left">
+          <div class="p-4 rounded-xl bg-slate-900/70 border border-slate-800">
+            <div class="text-amber-400 font-mono-tech text-xs mb-1">01 // 角色與武裝</div>
+            <div class="text-sm font-bold text-slate-100">4 大定位 × 雙組配備</div>
+            <p class="text-xs text-slate-400 mt-1">破門手、隊長、隊員、指揮官，觸發專屬戰術判定。</p>
+          </div>
+          <div class="p-4 rounded-xl bg-slate-900/70 border border-slate-800">
+            <div class="text-cyan-400 font-mono-tech text-xs mb-1">02 // 戰區背景</div>
+            <div class="text-sm font-bold text-slate-100">3 大高危攻堅現場</div>
+            <p class="text-xs text-slate-400 mt-1">似真港走私區、干影縣國際機場、雷本市總統府周邊。</p>
+          </div>
+          <div class="p-4 rounded-xl bg-slate-900/70 border border-slate-800">
+            <div class="text-emerald-400 font-mono-tech text-xs mb-1">03 // 官方評等</div>
+            <div class="text-sm font-bold text-slate-100">多結局與戰術日誌</div>
+            <p class="text-xs text-slate-400 mt-1">10 分鐘內完成攻堅，取得 N.S.E.B. S~C 級任務評價。</p>
+          </div>
+        </div>
+
+        <button id="btn-start-setup" class="btn-tactical px-8 py-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black tracking-wide text-base shadow-lg shadow-amber-500/20">
+          進入任務整備介面 ▸
+        </button>
+      </div>
+    </section>
+
+    <!-- ========== 畫面 2：任務整備 (背景 + 角色 + 武器) ========== -->
+    <section id="screen-setup" class="hidden fade-in space-y-6">
+      <!-- 步驟 1：選擇任務背景 -->
+      <div class="hud-panel rounded-2xl p-5 sm:p-6">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-lg font-bold text-white flex items-center gap-2">
+            <span class="font-mono-tech text-amber-400 text-sm">STEP 01</span>
+            選擇攻堅任務背景
+          </h3>
+          <span class="text-xs text-slate-400 font-mono-tech">西雷本州作戰區</span>
+        </div>
+        <div id="mission-list" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+      </div>
+
+      <!-- 步驟 2：選擇角色與武裝 -->
+      <div class="hud-panel rounded-2xl p-5 sm:p-6">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-lg font-bold text-white flex items-center gap-2">
+            <span class="font-mono-tech text-cyan-400 text-sm">STEP 02</span>
+            選擇執勤角色與武器配備
+          </h3>
+          <span class="text-xs text-slate-400 font-mono-tech">單人核心決策視角</span>
+        </div>
+        <div id="role-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-5"></div>
+
+        <!-- 武器選擇區 -->
+        <div id="weapon-selector-box" class="hidden p-4 rounded-xl bg-slate-900/80 border border-slate-700/80">
+          <div class="text-xs font-mono-tech text-amber-400 mb-3" id="weapon-selector-title">選擇配備</div>
+          <div id="weapon-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+        </div>
+      </div>
+
+      <!-- 整備確認列 -->
+      <div class="hud-panel rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-amber-500/30">
+        <div class="text-sm">
+          <div class="text-slate-400 text-xs font-mono-tech mb-1">DEPLOYMENT SUMMARY</div>
+          <div id="setup-summary" class="text-slate-200 font-medium">請先選擇任務背景與角色</div>
+        </div>
+        <button id="btn-launch-mission" disabled class="w-full sm:w-auto px-7 py-3 rounded-xl font-bold text-sm transition-all bg-slate-800 text-slate-500 border border-slate-700 cursor-not-allowed">
+          確認部署・開始攻堅
+        </button>
+      </div>
+    </section>
+
+    <!-- ========== 畫面 3：遊戲進行 HUD ========== -->
+    <section id="screen-game" class="hidden fade-in space-y-5">
+      <!-- 即時數值儀表板 -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <!-- 隊伍狀態 -->
+        <div class="hud-panel rounded-xl p-3.5">
+          <div class="flex justify-between items-center text-xs mb-1.5">
+            <span class="font-bold text-emerald-400 flex items-center gap-1.5">
+              <span>●</span> 隊伍狀態 / HP
+            </span>
+            <span id="stat-hp-val" class="font-mono-tech text-sm text-white">100</span>
+          </div>
+          <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+            <div id="stat-hp-bar" class="h-full bg-gradient-to-r from-emerald-600 to-emerald-400 transition-all duration-500" style="width: 100%"></div>
+          </div>
+        </div>
+        <!-- 戰術優勢 / 隱蔽度 -->
+        <div class="hud-panel rounded-xl p-3.5">
+          <div class="flex justify-between items-center text-xs mb-1.5">
+            <span class="font-bold text-cyan-400 flex items-center gap-1.5">
+              <span>●</span> 隱蔽 / 戰術優勢
+            </span>
+            <span id="stat-stealth-val" class="font-mono-tech text-sm text-white">60</span>
+          </div>
+          <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+            <div id="stat-stealth-bar" class="h-full bg-gradient-to-r from-cyan-600 to-cyan-400 transition-all duration-500" style="width: 60%"></div>
+          </div>
+        </div>
+        <!-- 威脅壓力值 -->
+        <div class="hud-panel rounded-xl p-3.5">
+          <div class="flex justify-between items-center text-xs mb-1.5">
+            <span class="font-bold text-amber-400 flex items-center gap-1.5">
+              <span>●</span> 時間壓力 / 威脅值
+            </span>
+            <span id="stat-threat-val" class="font-mono-tech text-sm text-white">20</span>
+          </div>
+          <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+            <div id="stat-threat-bar" class="h-full bg-gradient-to-r from-amber-500 to-rose-500 transition-all duration-500" style="width: 20%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 任務進度與標籤 -->
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs px-1">
+        <div class="flex flex-wrap items-center gap-2">
+          <span id="hud-mission-tag" class="px-2.5 py-1 rounded-md bg-amber-500/15 border border-amber-500/30 text-amber-300 font-bold"></span>
+          <span id="hud-loadout-tag" class="px-2.5 py-1 rounded-md bg-cyan-500/15 border border-cyan-500/30 text-cyan-300"></span>
+        </div>
+        <div id="hud-step-counter" class="font-mono-tech text-slate-400">NODE 01 / 06</div>
+      </div>
+
+      <!-- 劇情敘述面板 -->
+      <div id="story-card" class="hud-panel hud-corner rounded-2xl p-5 sm:p-7">
+        <div class="flex items-center justify-between mb-3">
+          <h3 id="scene-title" class="text-lg sm:text-xl font-bold text-amber-400"></h3>
+          <button id="btn-skip-typing" class="hidden text-xs font-mono-tech px-2 py-1 rounded bg-slate-800 text-slate-300 hover:text-white border border-slate-700">
+            跳過打字機 ▸▸
+          </button>
+        </div>
+
+        <div id="scene-text" class="text-slate-200 text-sm sm:text-base leading-relaxed whitespace-pre-line min-h-[96px]"></div>
+
+        <!-- 上一步結果反饋 -->
+        <div id="feedback-box" class="hidden mt-4 p-3.5 rounded-xl bg-slate-900/90 border-l-4 border-cyan-400 text-sm fade-in">
+          <div id="feedback-text" class="text-slate-200 leading-relaxed"></div>
+          <div id="feedback-delta" class="mt-2 font-mono-tech text-xs flex flex-wrap gap-2"></div>
+        </div>
+      </div>
+
+      <!-- 選項區 -->
+      <div id="choices-container" class="space-y-3"></div>
+    </section>
+
+    <!-- ========== 畫面 4：結算報告 / 戰術日誌 ========== -->
+    <section id="screen-result" class="hidden fade-in space-y-5">
+      <div class="hud-panel hud-corner rounded-2xl p-6 sm:p-8">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-5 mb-6">
+          <div>
+            <div class="font-mono-tech text-xs text-cyan-400 tracking-widest mb-1">N.S.E.B. // AFTER ACTION REPORT</div>
+            <h2 id="result-title" class="text-2xl sm:text-3xl font-black text-white"></h2>
+            <p id="result-subtitle" class="text-sm text-slate-400 mt-1"></p>
+          </div>
+          <div class="flex items-center gap-3 self-start sm:self-center">
+            <span class="text-xs text-slate-400 font-mono-tech">官方任務評等</span>
+            <div id="result-grade" class="w-16 h-16 rounded-2xl border-2 flex items-center justify-center font-mono-tech text-4xl font-black"></div>
+          </div>
+        </div>
+
+        <!-- 最終數值摘要 -->
+        <div class="grid grid-cols-3 gap-3 mb-6">
+          <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-800 text-center">
+            <div class="text-xs text-emerald-400 mb-1">最終隊伍狀態</div>
+            <div id="res-hp" class="font-mono-tech text-2xl font-bold text-white"></div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-800 text-center">
+            <div class="text-xs text-cyan-400 mb-1">最終戰術優勢</div>
+            <div id="res-stealth" class="font-mono-tech text-2xl font-bold text-white"></div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-800 text-center">
+            <div class="text-xs text-amber-400 mb-1">最終威脅壓力</div>
+            <div id="res-threat" class="font-mono-tech text-2xl font-bold text-white"></div>
+          </div>
+        </div>
+
+        <!-- 結局敘述 -->
+        <div class="p-4 sm:p-5 rounded-xl bg-slate-900/70 border border-slate-800 mb-6">
+          <div class="text-xs font-mono-tech text-amber-400 mb-2">行動結果摘要</div>
+          <p id="result-summary" class="text-sm sm:text-base text-slate-200 leading-relaxed"></p>
+          <div id="result-evaluation" class="mt-3 pt-3 border-t border-slate-800 text-xs sm:text-sm text-cyan-300"></div>
+        </div>
+
+        <!-- 戰術日誌軌跡 -->
+        <div>
+          <div class="text-xs font-mono-tech text-slate-400 mb-3">TACTICAL LOG // 決策軌跡紀錄</div>
+          <div id="result-log" class="space-y-2 max-h-64 overflow-y-auto pr-1"></div>
+        </div>
+
+        <div class="mt-7 flex flex-wrap gap-3 justify-end">
+          <button id="btn-retry-same" class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-sm font-bold text-slate-100 transition-colors">
+            重玩相同配置
+          </button>
+          <button id="btn-back-setup" class="btn-tactical px-6 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-black">
+            更換角色／任務背景 ▸
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. 遊戲設定資料：任務背景、角色、武器與劇本節點
+    // =========================================================================
+
+    const MISSIONS = [
+      {
+        id: 'harbor',
+        code: 'OP-WLB-01',
+        title: '似真港走私據點',
+        location: '西雷本州・似井縣（似真港貨櫃區）',
+        desc: '與東雷本州真炎縣共管的似真港深夜出現非法軍火轉運。N.S.E.B. 接獲線報，線人已被扣押在 4 號冷凍貨櫃內。',
+        tag: '低能見度 / 港埠近戰',
+        baseStats: { hp: 100, stealth: 65, threat: 20 }
+      },
+      {
+        id: 'airport',
+        code: 'OP-WLB-02',
+        title: '機場航廈挾持危機',
+        location: '西雷本州・干影縣（WLB 國際機場）',
+        desc: '三名武裝分子突襲西雷本國際機場貴賓室並挾持外交代表。必須在跑道封鎖失效前制伏目標，確保人質零傷亡。',
+        tag: '高壓限時 / 人質救援',
+        baseStats: { hp: 95, stealth: 55, threat: 30 }
+      },
+      {
+        id: 'capital',
+        code: 'OP-WLB-03',
+        title: '總統府周邊安全威脅',
+        location: '西雷本州・雷本市（商業大樓 B2）',
+        desc: '配合國家安全執法局 (N.S.E.B.) 緊急情報，滲透組織在雷本市總統府旁商業大樓架設地下伺服器據點，準備啟動網路攻擊。',
+        tag: '室內攻堅 / 情報反制',
+        baseStats: { hp: 100, stealth: 50, threat: 25 }
+      }
+    ];
+
+    const ROLES = [
+      {
+        id: 'breacher',
+        name: '破門手',
+        en: 'BREACHER',
+        desc: '負責物理破門與近距離壓制，正面突破具備極高威懾力。',
+        bonusText: '固定配備：重型破門鎚',
+        weapons: [
+          {
+            id: 'benelli_m4',
+            name: 'Benelli M4 戰術霰彈槍',
+            tag: '半自動 / 高射速壓制',
+            desc: '連射穩定、容錯率高。隊伍狀態 +5，強攻選項傷害降低。',
+            stats: { hp: 5, stealth: -5, threat: 0 }
+          },
+          {
+            id: 'remington_870',
+            name: 'Remington 870 短管破門霰彈槍',
+            tag: '泵動短管 / 極致破門',
+            desc: '專為門鎖破壞與室內狹窄空間設計。戰術優勢 +5，破門更具威懾。',
+            stats: { hp: 0, stealth: 5, threat: -5 }
+          }
+        ]
+      },
+      {
+        id: 'leader',
+        name: '隊長',
+        en: 'TEAM LEADER',
+        desc: '帶領突擊陣型的前線核心，平衡防禦與團隊應變。',
+        bonusText: '領隊光環：危急時刻穩定士氣',
+        weapons: [
+          {
+            id: 'shield_g26',
+            name: '防彈盾牌 + Glock 26',
+            tag: '防禦推進 / 掩護隊友',
+            desc: '大幅提升正面防護力。隊伍狀態 +10，壓力值 -5。',
+            stats: { hp: 10, stealth: 0, threat: -5 }
+          },
+          {
+            id: 'm4a1_g18_l',
+            name: 'M4A1 卡賓槍 + Glock 18',
+            tag: '全能火力 / 快速清場',
+            desc: '兼顧中近距離精準火力。戰術優勢 +10，威脅值略升。',
+            stats: { hp: 0, stealth: 10, threat: 5 }
+          }
+        ]
+      },
+      {
+        id: 'assaulter',
+        name: '隊員',
+        en: 'ASSAULTER',
+        desc: '突擊主力與側翼包抄專家，反應速度與射擊精準度頂尖。',
+        bonusText: '突擊專精：高機動性火力輸出',
+        weapons: [
+          {
+            id: 'm4a1_g18_a',
+            name: 'M4A1 卡賓槍 + Glock 18',
+            tag: '標準制式 / 穩定均衡',
+            desc: '西雷本特警標準配備，適應力強。隊伍狀態 +5，戰術優勢 +5。',
+            stats: { hp: 5, stealth: 5, threat: 0 }
+          },
+          {
+            id: 'hk416_g18',
+            name: 'HK416 突擊步槍 + Glock 18',
+            tag: '精準短行程 / 高穿透',
+            desc: '頂尖可靠度與精準點射能力。戰術優勢 +12，壓力值 -3。',
+            stats: { hp: 0, stealth: 12, threat: -3 }
+          }
+        ]
+      },
+      {
+        id: 'commander',
+        name: '指揮官',
+        en: 'COMMANDER',
+        desc: '坐鎮戰術指揮車，無實體武器，專注於 N.S.E.B. 情報分析與全局調度。',
+        bonusText: '無武器・指揮專精：全局洞察',
+        weapons: [
+          {
+            id: 'tac_console',
+            name: '戰術指揮終端 + 無人機鏈路',
+            tag: '情報優勢 / 風險控管',
+            desc: '即時掌握敵方動向與西雷本州支援路線。戰術優勢 +15，壓力值 -10。',
+            stats: { hp: 0, stealth: 15, threat: -10 }
+          }
+        ]
+      }
+    ];
+
+    // 三大任務劇本（每個 6 個決策節點）
+    const STORIES = {
+      harbor: [
+        {
+          title: '節點 1：似真港夜間潛入',
+          text: '海風夾帶鹽氣吹過似井縣似真港。對岸即是東雷本州真炎縣的工業燈火，但港區 4 號冷凍貨櫃周圍一片漆黑。\nN.S.E.B. 衛星回傳顯示：外圍有兩名持槍哨兵巡邏，線人很可能就在貨櫃區深處。',
+          choices: [
+            {
+              label: '強攻突破：直接投擲震撼彈並迅速放倒哨兵',
+              style: '強攻',
+              effect: { hp: -8, stealth: -18, threat: 15 },
+              feedback: '震撼彈強光瞬間癱瘓哨兵，但爆炸聲在貨櫃通道間迴盪，內部警戒度上升！',
+              weaponBonus: {
+                benelli_m4: { note: '【Benelli M4 專屬加成】高射速壓制讓敵人無法還擊，隊伍狀態額外 +5！', effect: { hp: 5 } }
+              }
+            },
+            {
+              label: '潛行繞後：利用立交市方向駛來的貨車引擎聲掩護接近',
+              style: '潛行',
+              effect: { hp: 0, stealth: 12, threat: -5 },
+              feedback: '你們借著貨運引擎的噪音無聲貼近哨兵後方，成功無傷制伏並繳獲無線電。'
+            },
+            {
+              label: '情報調度：請 N.S.E.B. 切斷外圍監視器並標記盲區',
+              style: '情報',
+              effect: { hp: 0, stealth: 8, threat: 0 },
+              feedback: '監視器畫面瞬間凍結為循環影像，小隊掌握了敵方兩名哨兵的換班空檔。',
+              roleBonus: {
+                commander: { note: '【指揮官專屬加成】你同步導引無人機熱顯像，戰術優勢額外 +8！', effect: { stealth: 8 } }
+              }
+            }
+          ]
+        },
+        {
+          title: '節點 2：4 號冷凍貨櫃封鎖門',
+          text: '小隊抵達核心貨櫃區，眼前是一道厚重的鋼製氣密門，門上加裝了臨時鐵鏈。無線電隱約傳來貨櫃內的低沉爭吵聲，時間正在流逝。',
+          choices: [
+            {
+              label: '物理破門：使用破門鎚／爆破索直接撞開大門',
+              style: '強攻',
+              effect: { hp: -5, stealth: -15, threat: 12 },
+              feedback: '鋼門應聲彈開！強烈衝擊讓門後敵人短暫失衡，小隊搶得第一波射擊窗口。',
+              weaponBonus: {
+                remington_870: { note: '【Remington 870 專屬加成】短管破門彈一發粉碎門鎖，幾乎零反衝，威脅值 -8！', effect: { threat: -8 } }
+              }
+            },
+            {
+              label: '側翼滲透：從上方通風維修口靜默進入觀察',
+              style: '潛行',
+              effect: { hp: 0, stealth: 10, threat: 8 },
+              feedback: '你成功確認了內部三名武裝分子與線人的位置，但攀爬耗費了寶貴時間。'
+            },
+            {
+              label: '聲東擊西：透過繳獲的無線電假裝真炎縣海巡臨檢',
+              style: '情報',
+              effect: { hp: 0, stealth: 6, threat: -8 },
+              feedback: '敵方信以為真，派出一半人手前往碼頭南側查看，內部壓力驟降！'
+            }
+          ]
+        },
+        {
+          title: '節點 3：貨櫃內部交火',
+          text: '「誰在那裡！」貨櫃深處的走私頭目突然察覺異常，舉起自動步槍朝通道掃射。線人被綁在左側冰櫃旁，情況萬分危急。',
+          choices: [
+            {
+              label: '盾牌／火力推進：正面吸引火力並快速逼近',
+              style: '強攻',
+              effect: { hp: -12, stealth: -10, threat: 5 },
+              feedback: '子彈在貨櫃鐵壁上迸出火花！小隊硬頂著火線壓縮敵人射角，成功解除線人正面威脅。',
+              weaponBonus: {
+                shield_g26: { note: '【防彈盾牌 專屬加成】厚重盾面吸收絕大多數流彈，隊伍狀態額外 +10！', effect: { hp: 10 } }
+              }
+            },
+            {
+              label: '精準點射：鎖定右側油桶與掩體後方縫隙壓制',
+              style: '潛行',
+              effect: { hp: -4, stealth: 10, threat: -5 },
+              feedback: '兩發極為冷靜的精準射擊迫使頭目縮回掩體，小隊零重大傷亡完成換位。',
+              weaponBonus: {
+                hk416_g18: { note: '【HK416 專屬加成】高穩定度短行程點射瞬間瓦解敵方火力，戰術優勢 +8！', effect: { stealth: 8 } }
+              }
+            },
+            {
+              label: '煙霧掩護：施放戰術煙霧並引導隊友搶救線人',
+              style: '情報',
+              effect: { hp: -2, stealth: 5, threat: 8 },
+              feedback: '濃煙迅速遮蔽視線，隊友順勢剪開線人束縛帶將其轉移至安全角落。'
+            }
+          ]
+        },
+        {
+          title: '節點 4：非法軍火箱的陷阱',
+          text: '控制住貨櫃前半段後，你發現一只標記著外雷本直轄特區轉運代碼的軍火箱，蓋子縫隙閃爍著可疑的紅燈——竟是簡易詭雷！',
+          choices: [
+            {
+              label: '果斷隔離：命令所有人後退至掩體外並通報防爆組',
+              style: '情報',
+              effect: { hp: 0, stealth: 6, threat: 10 },
+              feedback: '小隊退至安全距離，雖然拖延了追擊節奏，但成功避免無謂傷亡。'
+            },
+            {
+              label: '現場拆除：依照 N.S.E.B. 技術手冊剪斷引信',
+              style: '潛行',
+              effect: { hp: -6, stealth: 12, threat: -8 },
+              feedback: '紅燈在倒數最後一秒熄滅！你保住了關鍵證物，士氣大幅提升。',
+              roleBonus: {
+                commander: { note: '【指揮官專屬加成】即時比對資料庫電路圖，無傷拆除，隊伍狀態 +6！', effect: { hp: 6 } }
+              }
+            },
+            {
+              label: '不顧一切：繞過軍火箱直接追擊逃向碼頭的頭目',
+              style: '強攻',
+              effect: { hp: -10, stealth: -5, threat: -10 },
+              feedback: '小隊飛奔出貨櫃直撲碼頭，雖然有隊員被絆倒擦傷，但緊緊咬住了頭目背影。'
+            }
+          ]
+        },
+        {
+          title: '節點 5：碼頭吊臂區對峙',
+          text: '走私頭目逃至 4 號吊臂邊緣，身旁停著一艘準備駛向外海「小岩嶼」方向的快艇。他舉起手槍威脅要同歸於盡。',
+          choices: [
+            {
+              label: '強光致盲＋突擊：用戰術手電與震撼彈強制制伏',
+              style: '強攻',
+              effect: { hp: -5, stealth: 0, threat: -10 },
+              feedback: '頭目在強光中失去判斷力，被突擊隊員瞬間壓制在地，快艇引擎熄火！'
+            },
+            {
+              label: '封鎖撤離：請西雷本港警與平河縣水上分隊包夾',
+              style: '情報',
+              effect: { hp: 0, stealth: 10, threat: -5 },
+              feedback: '探照燈從海面驟然打亮，逃生路線完全封死，頭目心理防線崩潰。'
+            },
+            {
+              label: '冷靜勸降：開出坦白從寬的條件瓦解其抵抗意志',
+              style: '潛行',
+              effect: { hp: 0, stealth: 8, threat: 5 },
+              feedback: '頭目看著周圍無數紅外線雷射點，終於顫抖著鬆開手槍。'
+            }
+          ]
+        },
+        {
+          title: '節點 6：收尾與證物交接',
+          text: '似真港槍聲平息。東雷本州真炎縣的支援警力正在趕來接管封鎖線，你需要做出最後的撤離與現場處置決策。',
+          choices: [
+            {
+              label: '全面清點：確保軍火證物與線人錄音完整移交 N.S.E.B.',
+              style: '情報',
+              effect: { hp: 0, stealth: 10, threat: -10 },
+              feedback: '所有證據鏈無縫銜接，這將成為破獲跨州走私網的決定性關鍵！'
+            },
+            {
+              label: '優先護送：立刻將受傷隊員與線人送往雷本市總醫院',
+              style: '強攻',
+              effect: { hp: 10, stealth: 0, threat: -5 },
+              feedback: '人員安全第一，醫療車在警車開道下火速離港。'
+            },
+            {
+              label: '秘密跟監：保留無線電頻道，追蹤後續接應的境外買家',
+              style: '潛行',
+              effect: { hp: 0, stealth: 12, threat: 0 },
+              feedback: '你們成功截獲一組來自外雷縣的暗號，為下一階段行動埋下伏筆。'
+            }
+          ]
+        }
+      ],
+
+      airport: [
+        {
+          title: '節點 1：WLB 貴賓室外圍封鎖',
+          text: '西雷本州干影縣，西雷本國際機場 (WLB) 第二航廈陷入高度警戒。三名劫持犯將外交代表困在「藍天貴賓室」內，要求 30 分鐘內準備直飛專機。',
+          choices: [
+            {
+              label: '直接進駐：快速推進至貴賓室正門建立突破陣型',
+              style: '強攻',
+              effect: { hp: -5, stealth: -12, threat: 5 },
+              feedback: '小隊以最快速度就位，但腳步聲引起內部劫持犯短暫警覺。',
+              weaponBonus: {
+                shield_g26: { note: '【防彈盾牌 專屬加成】隊友安心在盾牌後方部署，戰術優勢額外 +8！', effect: { stealth: 8 } }
+              }
+            },
+            {
+              label: '空橋滲透：利用機場地勤通道無聲抵達玻璃帷幕後方',
+              style: '潛行',
+              effect: { hp: 0, stealth: 14, threat: 5 },
+              feedback: '完美佔據視覺死角，小隊清楚看見貴賓室內的每一名劫持犯位置。'
+            },
+            {
+              label: '航管協調：與塔台及 N.S.E.B. 連動切斷貴賓室對外網路',
+              style: '情報',
+              effect: { hp: 0, stealth: 8, threat: -8 },
+              feedback: '劫持犯無法觀看新聞直播得知外圍部署，焦躁度與壓力明顯下降。',
+              roleBonus: {
+                commander: { note: '【指揮官專屬加成】你同步鎖定對方對講機頻率，威脅值額外 -8！', effect: { threat: -8 } }
+              }
+            }
+          ]
+        },
+        {
+          title: '節點 2：劫持犯的第一通要求',
+          text: '對講機傳來刺耳的電流聲：「西雷本的警察聽好！兩分鐘內打開停機坪閘門，否則我們立刻處理掉第一個目標！」',
+          choices: [
+            {
+              label: '拖延談判：假裝協調雷本市中央長官核准專機',
+              style: '情報',
+              effect: { hp: 0, stealth: 10, threat: -10 },
+              feedback: '逼真的官僚拖延術成功為突擊組爭取了極為關鍵的 5 分鐘。'
+            },
+            {
+              label: '警告威懾：直接表明特警已全面包圍航廈',
+              style: '強攻',
+              effect: { hp: -5, stealth: -8, threat: 12 },
+              feedback: '劫持犯情緒更加激動，舉槍在玻璃門內來回踱步。'
+            },
+            {
+              label: '反偵察部署：安靜架設光纖內視鏡確認門後是否設伏',
+              style: '潛行',
+              effect: { hp: 0, stealth: 12, threat: 0 },
+              feedback: '內視鏡發現一名劫持犯就站在門側死角，完美避開正面踩雷！'
+            }
+          ]
+        },
+        {
+          title: '節點 3：停電突入決策',
+          text: '機場工程部已就位，只要你一聲令下就能切斷貴賓室主電源，讓現場陷入 3 秒鐘的全黑空窗。',
+          choices: [
+            {
+              label: '全黑強攻：斷電瞬間破門並投擲閃光彈',
+              style: '強攻',
+              effect: { hp: -6, stealth: 8, threat: -8 },
+              feedback: '突如其來的黑暗與閃光讓劫持犯完全失去方向，小隊如利刃般切入室內！',
+              weaponBonus: {
+                benelli_m4: { note: '【Benelli M4 專屬加成】室內近戰壓制力驚人，敵方瞬間放下武器！威脅值 -5！', effect: { threat: -5 } },
+                remington_870: { note: '【Remington 870 專屬加成】門鎖應聲碎裂，突破速度創下紀錄！戰術優勢 +8！', effect: { stealth: 8 } }
+              }
+            },
+            {
+              label: '保持照明：擔心黑暗中誤傷人質，改採精準同步射擊',
+              style: '潛行',
+              effect: { hp: -2, stealth: 10, threat: 0 },
+              feedback: '清晰的視野確保人質安全，但對方也看到了特警的推進方向。',
+              weaponBonus: {
+                hk416_g18: { note: '【HK416 專屬加成】超高精度點射瞬間解除兩名劫持犯武裝！隊伍狀態 +5！', effect: { hp: 5 } }
+              }
+            },
+            {
+              label: '偽裝遞水：派便衣靠近門口引開主犯注意力',
+              style: '情報',
+              effect: { hp: -8, stealth: 5, threat: -5 },
+              feedback: '便衣驚險撤回，主犯分神的剎那暴露了絕佳射擊角度。'
+            }
+          ]
+        },
+        {
+          title: '節點 4：外交代表的危機',
+          text: '貴賓室內一片混亂！最後一名劫持犯死死扣住外交代表的肩膀，退到落地窗邊緣，隨時可能開槍。',
+          choices: [
+            {
+              label: '極限射擊：在零點五秒內鎖定對方非人質側肩部',
+              style: '潛行',
+              effect: { hp: 0, stealth: 12, threat: -10 },
+              feedback: '一聲清脆槍響，劫持犯吃痛鬆手，外交代表安全滾入掩體！'
+            },
+            {
+              label: '近身撲倒：衝上前以身體與盾牌隔開人質',
+              style: '強攻',
+              effect: { hp: -12, stealth: 0, threat: -8 },
+              feedback: '劇烈撞擊讓你肩膀淤青，但你成功用肉身擋住了所有風險！'
+            },
+            {
+              label: '心理崩解：高喊「你的同伴都已投降，回何縣的家人在等你」',
+              style: '情報',
+              effect: { hp: 0, stealth: 8, threat: 5 },
+              feedback: '最後一名劫持犯愣住了三秒，隨即崩潰跪地鬆開武器。'
+            }
+          ]
+        },
+        {
+          title: '節點 5：航廈安全掃蕩',
+          text: '人質全數脫險，但 N.S.E.B. 提醒必須立刻排查貴賓室是否留有定時裝置，避免影響 WLB 航班復飛。',
+          choices: [
+            {
+              label: '全面排查：地毯式搜索每個行李箱與垃圾桶',
+              style: '情報',
+              effect: { hp: 0, stealth: 10, threat: -5 },
+              feedback: '在沙發夾層發現一組尚未啟動的訊號干擾器，危機徹底解除。'
+            },
+            {
+              label: '迅速撤離：先將外交代表護送至地下防空醫療站',
+              style: '強攻',
+              effect: { hp: 8, stealth: 0, threat: 5 },
+              feedback: '重要貴賓安全無虞，後續防爆任務交由接手單位處理。'
+            },
+            {
+              label: '比對指紋：立即將劫持犯證件上傳中央資料庫',
+              style: '潛行',
+              effect: { hp: 0, stealth: 8, threat: 0 },
+              feedback: '確認此案與東雷本州新工縣的失蹤軍械庫案有所關聯。'
+            }
+          ]
+        },
+        {
+          title: '節點 6：新聞封鎖與結案',
+          text: '大批媒體已經聚集在航廈外圍。你的任務即將結束，請決定對外通報策略。',
+          choices: [
+            {
+              label: '低調移交：全程由 N.S.E.B. 發布官方簡報，不曝光隊員細節',
+              style: '情報',
+              effect: { hp: 0, stealth: 10, threat: -10 },
+              feedback: '行動完美保密，特警大隊聲譽在內部獲得極高評價。'
+            },
+            {
+              label: '即時通報：向雷本市市民宣布 WLB 航廈全面恢復安全',
+              style: '強攻',
+              effect: { hp: 5, stealth: 5, threat: -5 },
+              feedback: '民眾恐慌瞬間消散，機場在兩小時內順利恢復起降。'
+            },
+            {
+              label: '追蹤餘黨：申請調閱干影縣周邊道路監視器防範接應者',
+              style: '潛行',
+              effect: { hp: 0, stealth: 12, threat: 0 },
+              feedback: '成功鎖定一輛可疑廂型車的車牌，後續將由機動部隊攔截。'
+            }
+          ]
+        }
+      ],
+
+      capital: [
+        {
+          title: '節點 1：雷本市商業大樓 B2',
+          text: '首都西雷本州雷本市，距離總統府僅三個街區的一棟商業大樓地下室。N.S.E.B. 截獲異常流量，確認滲透組織正準備對首都電網發動攻擊。',
+          choices: [
+            {
+              label: '電梯井突降：繞過大廳保全直接切入 B2 機房層',
+              style: '潛行',
+              effect: { hp: -2, stealth: 14, threat: -5 },
+              feedback: '無聲無息抵達目標層，敵方保全還在滑手機毫不知情。'
+            },
+            {
+              label: '樓梯間強攻：雙組同步衝下安全梯控制出入口',
+              style: '強攻',
+              effect: { hp: -8, stealth: -10, threat: 10 },
+              feedback: '勢如破竹控制了安全梯轉角，但金屬門的巨響驚動了機房內部。',
+              weaponBonus: {
+                m4a1_g18_a: { note: '【M4A1 專屬加成】穩定均衡的火力迅速壓制樓梯轉角，隊伍狀態 +5！', effect: { hp: 5 } },
+                m4a1_g18_l: { note: '【M4A1 專屬加成】精準指揮射擊讓敵方瞬間退縮，戰術優勢 +6！', effect: { stealth: 6 } }
+              }
+            },
+            {
+              label: '斷網誘敵：請 N.S.E.B. 偽造伺服器過熱警報',
+              style: '情報',
+              effect: { hp: 0, stealth: 10, threat: -8 },
+              feedback: '兩名技術人員慌張跑出機房檢查空調，輕鬆被小隊在走廊制伏。',
+              roleBonus: {
+                commander: { note: '【指揮官專屬加成】你精準掌控封包時間差，戰術優勢額外 +10！', effect: { stealth: 10 } }
+              }
+            }
+          ]
+        },
+        {
+          title: '節點 2：加密氣密門與人臉辨識',
+          text: '通往核心伺服器室的門禁系統顯示「紅色鎖定」，門後伺服器風扇發出低沉轟鳴。上傳進度條已在倒數。',
+          choices: [
+            {
+              label: '暴力破門：強行破壞電子鎖並突入',
+              style: '強攻',
+              effect: { hp: -5, stealth: -12, threat: -5 },
+              feedback: '電子鎖火花四濺！門被強行扯開，搶在資料上傳前切入機房。',
+              weaponBonus: {
+                remington_870: { note: '【Remington 870 專屬加成】一發破門彈精準摧毀門鎖核心，威脅值額外 -10！', effect: { threat: -10 } }
+              }
+            },
+            {
+              label: '權限複製：使用方才制伏人員的識別證解鎖',
+              style: '情報',
+              effect: { hp: 0, stealth: 12, threat: 5 },
+              feedback: '「嗶」一聲綠燈亮起，門無聲滑開，完美保留突襲優勢！'
+            },
+            {
+              label: '天花板潛入：掀開輕鋼架從上方觀察內部火力',
+              style: '潛行',
+              effect: { hp: -3, stealth: 10, threat: 8 },
+              feedback: '清楚掌握四名武裝守衛的分佈，但動作稍慢讓威脅值小幅上升。'
+            }
+          ]
+        },
+        {
+          title: '節點 3：伺服器矩陣槍戰',
+          text: '機房內光影閃爍！武裝守衛躲在伺服器機櫃後方盲射，任何流彈都可能摧毀證據或導致電網異常。',
+          choices: [
+            {
+              label: '盾牌／煙霧掩護：強行壓縮敵方活動空間',
+              style: '強攻',
+              effect: { hp: -10, stealth: 5, threat: -5 },
+              feedback: '在狹窄通道內迅速拉近距離，敵方無處可逃被迫交械。',
+              weaponBonus: {
+                shield_g26: { note: '【防彈盾牌 專屬加成】擋下近距離掃射並保護後方隊友，隊伍狀態 +10！', effect: { hp: 10 } }
+              }
+            },
+            {
+              label: '精準點名：專注擊中掩體邊緣逼退守衛',
+              style: '潛行',
+              effect: { hp: -4, stealth: 12, threat: -5 },
+              feedback: '零誤擊伺服器硬碟！關鍵數據得以完整保留。',
+              weaponBonus: {
+                hk416_g18: { note: '【HK416 專屬加成】極致穩定度達成零無謂損傷，戰術優勢 +8！', effect: { stealth: 8 } }
+              }
+            },
+            {
+              label: '切斷分區電源：逼迫對方使用手電筒暴露位置',
+              style: '情報',
+              effect: { hp: 0, stealth: 10, threat: 5 },
+              feedback: '對方手電筒光束立刻成為夜視鏡下的顯眼靶心。'
+            }
+          ]
+        },
+        {
+          title: '節點 4：倒數 60 秒的網路攻擊',
+          text: '主控台螢幕一片血紅！攻擊程式正準備經由東雷本州千鳥市的備援節點向全國廣播。必須立刻做出處置。',
+          choices: [
+            {
+              label: '硬拔光纖：直接切斷所有外部網路實體連接',
+              style: '強攻',
+              effect: { hp: 0, stealth: -5, threat: -12 },
+              feedback: '簡單粗暴但無比有效！攻擊流量瞬間歸零，首都電網安然無恙。'
+            },
+            {
+              label: '反向追蹤：讓 N.S.E.B. 順著封包逆查幕後主謀座標',
+              style: '情報',
+              effect: { hp: 0, stealth: 15, threat: 5 },
+              feedback: '驚險在倒數 3 秒時中斷攻擊，並成功定位幕後主謀位於外雷本直轄特區的IP！'
+            },
+            {
+              label: '指令凍結：輸入方才繳獲筆記本上的管理員密碼',
+              style: '潛行',
+              effect: { hp: 0, stealth: 12, threat: -8 },
+              feedback: '螢幕瞬間恢復穩定綠光，所有加密日誌完整保留！'
+            }
+          ]
+        },
+        {
+          title: '節點 5：地下停車場截擊',
+          text: '殘餘的兩名滲透組頭目企圖開車撞開 B2 柵欄，沿著雷本市高架橋逃向供立縣方向。',
+          choices: [
+            {
+              label: '破胎釘陣：迅速在斜坡出口鋪設阻車器',
+              style: '情報',
+              effect: { hp: 0, stealth: 10, threat: -10 },
+              feedback: '輪胎爆裂聲響徹地下室，車輛失控撞上護欄，頭目當場就擒。'
+            },
+            {
+              label: '正面攔阻：以霰彈槍／步槍火力逼停駕駛',
+              style: '強攻',
+              effect: { hp: -8, stealth: -5, threat: -5 },
+              feedback: '擋風玻璃佈滿裂痕，駕駛嚇得急踩煞車高舉雙手。'
+            },
+            {
+              label: '側翼包抄：放慢節奏並通知地面特勤封鎖路口',
+              style: '潛行',
+              effect: { hp: 0, stealth: 8, threat: 0 },
+              feedback: '車輛剛衝出地面就被五輛警車包圍，零衝撞順利落網。'
+            }
+          ]
+        },
+        {
+          title: '節點 6：總統府周邊解嚴',
+          text: '雷本市的警報解除。這場發生在權力核心旁的危機在短短 20 分鐘內無聲落幕。',
+          choices: [
+            {
+              label: '最高機密歸檔：移交所有硬碟與名冊予 N.S.E.B. 局長',
+              style: '情報',
+              effect: { hp: 0, stealth: 12, threat: -10 },
+              feedback: '國家安全獲得最高級別保障，特警大隊獲得總統府密電嘉獎。'
+            },
+            {
+              label: '人員檢傷：立即確認小隊每位成員的身體狀況',
+              style: '強攻',
+              effect: { hp: 10, stealth: 0, threat: -5 },
+              feedback: '全員順利歸隊，士氣高昂。'
+            },
+            {
+              label: '部署二期行動：建議調派特警前往外雷本州待命',
+              style: '潛行',
+              effect: { hp: 0, stealth: 10, threat: 0 },
+              feedback: '你的前瞻建議被納入下季度的國家反恐演訓計畫。'
+            }
+          ]
+        }
+      ]
+    };
+
+    // =========================================================================
+    // 2. 遊戲狀態管理
+    // =========================================================================
+    const state = {
+      selectedMissionId: null,
+      selectedRoleId: null,
+      selectedWeaponId: null,
+      currentMission: null,
+      currentRole: null,
+      currentWeapon: null,
+      stepIndex: 0,
+      stats: { hp: 100, stealth: 60, threat: 20 },
+      logs: [],
+      isTyping: false,
+      typingTimer: null,
+      fullTextCache: ''
+    };
+
+    // DOM 元素快取
+    const screens = {
+      intro: document.getElementById('screen-intro'),
+      setup: document.getElementById('screen-setup'),
+      game: document.getElementById('screen-game'),
+      result: document.getElementById('screen-result')
+    };
+
+    const elPhaseBadge = document.getElementById('header-phase-badge');
+    const btnGlobalRestart = document.getElementById('btn-global-restart');
+
+    // 工具：切換畫面
+    function showScreen(name) {
+      Object.values(screens).forEach(s => s.classList.add('hidden'));
+      screens[name].classList.remove('hidden');
+      screens[name].classList.remove('fade-in');
+      void screens[name].offsetWidth; // 重新觸發動畫
+      screens[name].classList.add('fade-in');
+
+      if (name === 'intro') {
+        elPhaseBadge.textContent = '待機中 // STANDBY';
+        btnGlobalRestart.classList.add('hidden');
+      } else if (name === 'setup') {
+        elPhaseBadge.textContent = '整備中 // LOADOUT';
+        btnGlobalRestart.classList.add('hidden');
+      } else if (name === 'game') {
+        elPhaseBadge.textContent = '行動中 // ACTIVE';
+        btnGlobalRestart.classList.remove('hidden');
+      } else if (name === 'result') {
+        elPhaseBadge.textContent = '已結案 // DEBRIEF';
+        btnGlobalRestart.classList.remove('hidden');
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function clamp(val, min = 0, max = 100) {
+      return Math.max(min, Math.min(max, Math.round(val)));
+    }
+
+    // =========================================================================
+    // 3. 整備畫面渲染邏輯
+    // =========================================================================
+    function renderSetup() {
+      const mContainer = document.getElementById('mission-list');
+      mContainer.innerHTML = '';
+      MISSIONS.forEach(m => {
+        const active = state.selectedMissionId === m.id;
+        const card = document.createElement('button');
+        card.className = `btn-tactical text-left p-4 rounded-xl border transition-all ${
+          active
+            ? 'bg-amber-500/15 border-amber-400 shadow-lg shadow-amber-500/10'
+            : 'bg-slate-900/70 border-slate-800 hover:border-slate-600'
+        }`;
+        card.innerHTML = `
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="font-mono-tech text-[11px] text-amber-400">${m.code}</span>
+            <span class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-cyan-300 border border-slate-700">${m.tag}</span>
+          </div>
+          <div class="font-bold text-white text-base mb-1">${m.title}</div>
+          <div class="text-xs text-cyan-300/90 mb-2">${m.location}</div>
+          <p class="text-xs text-slate-400 leading-relaxed">${m.desc}</p>
+        `;
+        card.onclick = () => {
+          state.selectedMissionId = m.id;
+          renderSetup();
+        };
+        mContainer.appendChild(card);
+      });
+
+      const rContainer = document.getElementById('role-list');
+      rContainer.innerHTML = '';
+      ROLES.forEach(r => {
+        const active = state.selectedRoleId === r.id;
+        const card = document.createElement('button');
+        card.className = `btn-tactical text-left p-4 rounded-xl border transition-all ${
+          active
+            ? 'bg-cyan-500/15 border-cyan-400 shadow-lg shadow-cyan-500/10'
+            : 'bg-slate-900/70 border-slate-800 hover:border-slate-600'
+        }`;
+        card.innerHTML = `
+          <div class="font-mono-tech text-[11px] text-cyan-400 mb-1">${r.en}</div>
+          <div class="font-bold text-white text-base mb-1">${r.name}</div>
+          <p class="text-xs text-slate-400 leading-relaxed mb-2">${r.desc}</p>
+          <div class="text-[11px] text-amber-300 font-medium">${r.bonusText}</div>
+        `;
+        card.onclick = () => {
+          state.selectedRoleId = r.id;
+          state.selectedWeaponId = r.weapons[0].id; // 預設選取第一組武器
+          renderSetup();
+        };
+        rContainer.appendChild(card);
+      });
+
+      // 武器選擇區
+      const wBox = document.getElementById('weapon-selector-box');
+      const wList = document.getElementById('weapon-list');
+      const wTitle = document.getElementById('weapon-selector-title');
+
+      const roleObj = ROLES.find(r => r.id === state.selectedRoleId);
+      if (roleObj) {
+        wBox.classList.remove('hidden');
+        wTitle.textContent = `配備挑選 // ${roleObj.name} 專用武裝`;
+        wList.innerHTML = '';
+        roleObj.weapons.forEach(w => {
+          const active = state.selectedWeaponId === w.id;
+          const btn = document.createElement('button');
+          btn.className = `btn-tactical text-left p-3.5 rounded-xl border transition-all ${
+            active
+              ? 'bg-amber-500/15 border-amber-400'
+              : 'bg-slate-950/70 border-slate-800 hover:border-slate-600'
+          }`;
+          btn.innerHTML = `
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+              <span class="font-bold text-sm text-white">${w.name}</span>
+              <span class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-amber-300">${w.tag}</span>
+            </div>
+            <p class="text-xs text-slate-400">${w.desc}</p>
+          `;
+          btn.onclick = () => {
+            state.selectedWeaponId = w.id;
+            renderSetup();
+          };
+          wList.appendChild(btn);
+        });
+      } else {
+        wBox.classList.add('hidden');
+      }
+
+      // 摘要與啟動按鈕狀態
+      const mObj = MISSIONS.find(m => m.id === state.selectedMissionId);
+      const wObj = roleObj?.weapons.find(w => w.id === state.selectedWeaponId);
+      const summary = document.getElementById('setup-summary');
+      const launchBtn = document.getElementById('btn-launch-mission');
+
+      if (mObj && roleObj && wObj) {
+        summary.innerHTML = `
+          <span class="text-amber-300">${mObj.title}</span>
+          <span class="text-slate-600 mx-1.5">|</span>
+          <span class="text-cyan-300">${roleObj.name}</span>
+          <span class="text-slate-600 mx-1.5">|</span>
+          <span class="text-slate-200">${wObj.name}</span>
+        `;
+        launchBtn.disabled = false;
+        launchBtn.className = 'w-full sm:w-auto px-7 py-3 rounded-xl font-black text-sm transition-all bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-lg shadow-amber-500/20 cursor-pointer';
+      } else {
+        summary.textContent = '請先選擇任務背景與角色';
+        launchBtn.disabled = true;
+        launchBtn.className = 'w-full sm:w-auto px-7 py-3 rounded-xl font-bold text-sm transition-all bg-slate-800 text-slate-500 border border-slate-700 cursor-not-allowed';
+      }
+    }
+
+    // =========================================================================
+    // 4. 遊戲核心流程
+    // =========================================================================
+    function startMission() {
+      state.currentMission = MISSIONS.find(m => m.id === state.selectedMissionId);
+      state.currentRole = ROLES.find(r => r.id === state.selectedRoleId);
+      state.currentWeapon = state.currentRole.weapons.find(w => w.id === state.selectedWeaponId);
+
+      // 初始數值計算
+      state.stats = {
+        hp: clamp(state.currentMission.baseStats.hp + state.currentWeapon.stats.hp),
+        stealth: clamp(state.currentMission.baseStats.stealth + state.currentWeapon.stats.stealth),
+        threat: clamp(state.currentMission.baseStats.threat + state.currentWeapon.stats.threat)
+      };
+
+      state.stepIndex = 0;
+      state.logs = [];
+      document.getElementById('feedback-box').classList.add('hidden');
+      document.getElementById('hud-mission-tag').textContent = `${state.currentMission.title}`;
+      document.getElementById('hud-loadout-tag').textContent = `${state.currentRole.name}・${state.currentWeapon.name}`;
+
+      updateHUDStats();
+      showScreen('game');
+      renderNode();
+    }
+
+    function updateHUDStats() {
+      const { hp, stealth, threat } = state.stats;
+      document.getElementById('stat-hp-val').textContent = hp;
+      document.getElementById('stat-hp-bar').style.width = `${hp}%`;
+      document.getElementById('stat-stealth-val').textContent = stealth;
+      document.getElementById('stat-stealth-bar').style.width = `${stealth}%`;
+      document.getElementById('stat-threat-val').textContent = threat;
+      document.getElementById('stat-threat-bar').style.width = `${threat}%`;
+    }
+
+    function typeText(element, text) {
+      clearInterval(state.typingTimer);
+      state.fullTextCache = text;
+      state.isTyping = true;
+      element.textContent = '';
+      const skipBtn = document.getElementById('btn-skip-typing');
+      skipBtn.classList.remove('hidden');
+
+      let i = 0;
+      state.typingTimer = setInterval(() => {
+        if (i < text.length) {
+          element.textContent += text[i];
+          i++;
+        } else {
+          finishTyping();
+        }
+      }, 16);
+    }
+
+    function finishTyping() {
+      clearInterval(state.typingTimer);
+      state.isTyping = false;
+      document.getElementById('scene-text').textContent = state.fullTextCache;
+      document.getElementById('btn-skip-typing').classList.add('hidden');
+    }
+
+    function renderNode() {
+      const story = STORIES[state.currentMission.id];
+      const node = story[state.stepIndex];
+      const total = story.length;
+
+      document.getElementById('hud-step-counter').textContent = `NODE 0${state.stepIndex + 1} / 0${total}`;
+      document.getElementById('scene-title').textContent = node.title;
+      typeText(document.getElementById('scene-text'), node.text);
+
+      const container = document.getElementById('choices-container');
+      container.innerHTML = '';
+
+      node.choices.forEach((c, idx) => {
+        const badgeColor =
+          c.style === '強攻'
+            ? 'bg-rose-500/20 text-rose-300 border-rose-500/30'
+            : c.style === '潛行'
+            ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30'
+            : 'bg-amber-500/20 text-amber-300 border-amber-500/30';
+
+        const btn = document.createElement('button');
+        btn.className = 'btn-tactical w-full text-left p-4 rounded-xl hud-panel border border-slate-700/90 hover:bg-slate-800/80 flex items-start gap-3';
+        btn.innerHTML = `
+          <span class="font-mono-tech text-xs px-2 py-0.5 rounded border mt-0.5 shrink-0 ${badgeColor}">${c.style}</span>
+          <span class="text-sm sm:text-base text-slate-100 leading-snug">${c.label}</span>
+        `;
+        btn.onclick = () => selectChoice(node, c);
+        container.appendChild(btn);
+      });
+    }
+
+    function selectChoice(node, choice) {
+      if (state.isTyping) finishTyping();
+
+      let dHp = choice.effect.hp || 0;
+      let dStealth = choice.effect.stealth || 0;
+      let dThreat = choice.effect.threat || 0;
+      let bonusNotes = [];
+
+      // 檢查武器專屬加成
+      if (choice.weaponBonus && choice.weaponBonus[state.currentWeapon.id]) {
+        const wb = choice.weaponBonus[state.currentWeapon.id];
+        dHp += wb.effect.hp || 0;
+        dStealth += wb.effect.stealth || 0;
+        dThreat += wb.effect.threat || 0;
+        bonusNotes.push(wb.note);
+      }
+
+      // 檢查角色專屬加成
+      if (choice.roleBonus && choice.roleBonus[state.currentRole.id]) {
+        const rb = choice.roleBonus[state.currentRole.id];
+        dHp += rb.effect.hp || 0;
+        dStealth += rb.effect.stealth || 0;
+        dThreat += rb.effect.threat || 0;
+        bonusNotes.push(rb.note);
+      }
+
+      state.stats.hp = clamp(state.stats.hp + dHp);
+      state.stats.stealth = clamp(state.stats.stealth + dStealth);
+      state.stats.threat = clamp(state.stats.threat + dThreat);
+      updateHUDStats();
+
+      // 記錄日誌
+      state.logs.push({
+        title: node.title,
+        choice: choice.label,
+        style: choice.style,
+        delta: { hp: dHp, stealth: dStealth, threat: dThreat },
+        bonus: bonusNotes.join(' ')
+      });
+
+      // 顯示即時反饋
+      const fbBox = document.getElementById('feedback-box');
+      const fbText = document.getElementById('feedback-text');
+      const fbDelta = document.getElementById('feedback-delta');
+      fbBox.classList.remove('hidden');
+
+      let msg = choice.feedback;
+      if (bonusNotes.length > 0) {
+        msg += `\n` + bonusNotes.join('\n');
+      }
+      fbText.textContent = msg;
+
+      const formatDelta = (label, val, inverse = false) => {
+        if (val === 0) return '';
+        const isGood = inverse ? val < 0 : val > 0;
+        const cls = isGood ? 'text-emerald-300 bg-emerald-500/15 border-emerald-500/30' : 'text-rose-300 bg-rose-500/15 border-rose-500/30';
+        return `<span class="px-2 py-0.5 rounded border ${cls}">${label} ${val > 0 ? '+' : ''}${val}</span>`;
+      };
+      fbDelta.innerHTML =
+        formatDelta('狀態', dHp, false) +
+        formatDelta('優勢', dStealth, false) +
+        formatDelta('威脅', dThreat, true);
+
+      // 判斷是否提前失敗或進入下一步
+      const story = STORIES[state.currentMission.id];
+      if (state.stats.hp <= 0 || state.stats.threat >= 100) {
+        setTimeout(() => showResult(true), 600);
+        return;
+      }
+
+      state.stepIndex++;
+      if (state.stepIndex >= story.length) {
+        setTimeout(() => showResult(false), 600);
+      } else {
+        renderNode();
+      }
+    }
+
+    // =========================================================================
+    // 5. 結算報告與評等計算
+    // =========================================================================
+    function showResult(isForcedFail) {
+      const { hp, stealth, threat } = state.stats;
+      const score = hp + stealth - threat * 0.7;
+
+      let grade = 'C';
+      let title = '行動失敗：緊急撤退';
+      let summary = '由於隊伍承受過高戰損或現場壓力失控，指揮中心下達強制撤退命令。N.S.E.B. 將重新檢討本次攻堅部署。';
+      let gradeCls = 'border-rose-500 text-rose-400 bg-rose-500/10';
+
+      if (!isForcedFail) {
+        if (score >= 120 && hp >= 75) {
+          grade = 'S';
+          title = '完美攻堅：教科書級行動';
+          summary = `西雷本特警大隊於「${state.currentMission.title}」展現了驚人的專業素養與紀律。人員傷亡極低、證據完整保全，N.S.E.B. 給予最高榮譽肯定。`;
+          gradeCls = 'border-amber-400 text-amber-300 bg-amber-500/15';
+        } else if (score >= 85 && hp >= 50) {
+          grade = 'A';
+          title = '任務成功：優勢壓制';
+          summary = `儘管過程中出現數次高壓交火，小隊仍憑藉優秀的臨場應變與裝備優勢完成核心目標，成功維護西雷本州的公共安全。`;
+          gradeCls = 'border-cyan-400 text-cyan-300 bg-cyan-500/15';
+        } else if (score >= 45 && hp >= 25) {
+          grade = 'B';
+          title = '驚險過關：代價高昂';
+          summary = `任務目標最終達成，但過程中隊伍承受了不小的壓力與損傷。後續將安排醫療休整與戰術檢討。`;
+          gradeCls = 'border-emerald-400 text-emerald-300 bg-emerald-500/15';
+        }
+      }
+
+      document.getElementById('result-title').textContent = title;
+      document.getElementById('result-subtitle').textContent = `${state.currentMission.title} // ${state.currentMission.location}`;
+      const gradeEl = document.getElementById('result-grade');
+      gradeEl.textContent = grade;
+      gradeEl.className = `w-16 h-16 rounded-2xl border-2 flex items-center justify-center font-mono-tech text-4xl font-black ${gradeCls}`;
+
+      document.getElementById('res-hp').textContent = hp;
+      document.getElementById('res-stealth').textContent = stealth;
+      document.getElementById('res-threat').textContent = threat;
+      document.getElementById('result-summary').textContent = summary;
+      document.getElementById('result-evaluation').textContent =
+        `出勤定位：${state.currentRole.name}（${state.currentWeapon.name}）｜本次總計執行 ${state.logs.length} 項關鍵戰術決策。`;
+
+      // 渲染戰術日誌
+      const logBox = document.getElementById('result-log');
+      logBox.innerHTML = '';
+      state.logs.forEach((l, i) => {
+        const item = document.createElement('div');
+        item.className = 'p-3 rounded-lg bg-slate-900/80 border border-slate-800 text-xs';
+        item.innerHTML = `
+          <div class="flex items-center justify-between mb-1">
+            <span class="font-bold text-amber-300">0${i + 1}. ${l.title}</span>
+            <span class="px-1.5 py-0.5 rounded bg-slate-800 text-cyan-300 font-mono-tech">${l.style}</span>
+          </div>
+          <div class="text-slate-200">${l.choice}</div>
+          ${l.bonus ? `<div class="mt-1 text-emerald-300">${l.bonus}</div>` : ''}
+        `;
+        logBox.appendChild(item);
+      });
+
+      showScreen('result');
+    }
+
+    // =========================================================================
+    // 6. 事件綁定
+    // =========================================================================
+    document.getElementById('btn-start-setup').onclick = () => {
+      renderSetup();
+      showScreen('setup');
+    };
+
+    document.getElementById('btn-launch-mission').onclick = () => {
+      if (state.selectedMissionId && state.selectedRoleId && state.selectedWeaponId) {
+        startMission();
+      }
+    };
+
+    document.getElementById('btn-skip-typing').onclick = () => {
+      finishTyping();
+    };
+
+    document.getElementById('btn-global-restart').onclick = () => {
+      renderSetup();
+      showScreen('setup');
+    };
+
+    document.getElementById('btn-retry-same').onclick = () => {
+      startMission();
+    };
+
+    document.getElementById('btn-back-setup').onclick = () => {
+      renderSetup();
+      showScreen('setup');
+    };
+  </script>
+</body>
+</html>
